@@ -1,0 +1,695 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wolf AD Players</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: one narrow column of stacked panels. Summary strip, save-vs-push bars, player lines, who left, full table. */
+:root{
+  --bg:#f4f6f9; --surface:#ffffff; --fg:#141a24; --muted:#586374; --line:#dde2ea;
+  --push:#b45309; --push-soft:#fcefdc; --save:#0e7490; --save-soft:#dcf1f6;
+  --accent:#3447c4; --bad:#b42318; --good:#16794a;
+  --font-body:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --font-head:'Space Grotesk','Inter',system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0f131a; --surface:#171c25; --fg:#e8ebf1; --muted:#9aa5b5; --line:#2a313d;
+  --push:#f2a24e; --push-soft:#33270f; --save:#52c5de; --save-soft:#0f2e38;
+  --accent:#93a2ff; --bad:#ff8b7b; --good:#5ed49b; color-scheme:dark;}}
+:root[data-theme="dark"]{
+  --bg:#0f131a; --surface:#171c25; --fg:#e8ebf1; --muted:#9aa5b5; --line:#2a313d;
+  --push:#f2a24e; --push-soft:#33270f; --save:#52c5de; --save-soft:#0f2e38;
+  --accent:#93a2ff; --bad:#ff8b7b; --good:#5ed49b; color-scheme:dark;}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:14px;line-height:1.5;
+  padding-block:24px 56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1080px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+h1,h2{font-family:var(--font-head);margin:0;text-wrap:balance}
+h1{font-size:28px;letter-spacing:-.01em}
+h2{font-size:18px}
+p{margin:0}
+.sub{color:var(--muted);margin-top:4px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.panel-head{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between}
+.panel-head>*{min-width:0}
+.note{color:var(--muted);font-size:13px;max-width:70ch}
+.weeks{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.wk{border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.wk.push{background:var(--push-soft)} .wk.save{background:var(--save-soft)}
+.wk .tag{font-size:11px;font-weight:600;letter-spacing:.08em}
+.wk.push .tag{color:var(--push)} .wk.save .tag{color:var(--save)}
+.wk .date{font-family:var(--font-head);font-size:22px;font-weight:600}
+.wk .meta{color:var(--muted);font-size:12.5px;font-variant-numeric:tabular-nums}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;flex-wrap:wrap}
+.seg button{border:0;background:transparent;color:var(--muted);font:inherit;font-size:13px;padding:6px 11px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--fg);color:var(--bg)}
+button:focus-visible,input:focus-visible,th button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn{border:1px solid var(--line);background:transparent;color:var(--fg);font:inherit;font-size:13px;border-radius:7px;padding:6px 11px;cursor:pointer}
+.btn:hover{border-color:var(--muted)}
+input[type=search],input[type=text]{font:inherit;font-size:13px;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:7px 10px;min-width:0;width:220px;max-width:100%}
+.svgbox{overflow-x:auto}
+.svgbox svg{display:block;width:100%;height:auto}
+.t{fill:var(--muted);font-size:11px;font-family:var(--font-body)}
+.tv{fill:var(--fg);font-size:12px;font-weight:600;font-family:var(--font-body)}
+.grid{stroke:var(--line);stroke-width:1}
+.b-push{fill:var(--push)} .b-save{fill:var(--save)}
+.band-push{fill:var(--push-soft)} .band-save{fill:var(--save-soft)}
+.tx-push{fill:var(--push);font-weight:600} .tx-save{fill:var(--save);font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--muted)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:2px 4px 2px 9px;font-size:12.5px}
+.chip i{width:9px;height:9px;border-radius:50%;display:inline-block}
+.chip button{border:0;background:transparent;color:var(--muted);cursor:pointer;font-size:15px;line-height:1;padding:2px 6px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.insight{font-size:13.5px}
+.trans{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:12px}
+.tcard{border:1px solid var(--line);border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.tcard h3{margin:0;font-family:var(--font-head);font-size:15px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.pill{display:inline-block;font-size:10.5px;font-weight:600;letter-spacing:.06em;padding:1px 7px;border-radius:999px}
+.pill.push{background:var(--push-soft);color:var(--push)} .pill.save{background:var(--save-soft);color:var(--save)}
+.lbl{font-size:12px;font-weight:600;color:var(--muted)}
+.names{display:flex;flex-wrap:wrap;gap:4px}
+.nm{font-size:12px;border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.nm b{font-weight:600} .nm span{color:var(--muted)}
+.nm.out{border-color:var(--bad)} .nm.in{border-color:var(--good)}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
+#imp{min-width:700px}
+#imp td.sel,#imp th.sel{background:var(--bg)}
+#imp td.num{font-family:var(--font-head);font-weight:700;font-size:15px;text-align:left}
+#imp td.pc,#imp td.pc small{color:var(--muted)}
+table{border-collapse:collapse;width:100%;min-width:960px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:var(--surface)}
+th{font-size:12px;font-weight:600;color:var(--muted);vertical-align:bottom}
+th button{border:0;background:transparent;font:inherit;color:inherit;cursor:pointer;padding:0;text-align:inherit}
+th .pill{display:block;width:max-content;margin-left:auto;margin-bottom:3px}
+th:first-child .pill{margin-left:0}
+td small{display:block;color:var(--muted);font-size:11px}
+td.up{color:var(--good)} td.down{color:var(--bad)}
+td.gone{color:var(--muted)}
+td.st{text-align:left;font-size:12.5px}
+.st-left{color:var(--bad)} .st-new{color:var(--good)}
+tr:last-child td{border-bottom:0}
+.fine{font-size:12.5px;color:var(--muted)}
+.fine ul{margin:6px 0 0;padding-left:18px}
+@media (max-width:560px){h1{font-size:24px}.panel{padding:14px}}
+body{margin:0}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <h1>Wolf AD Players</h1>
+    <p class="sub" id="subtitle"></p>
+  </header>
+
+  <section class="panel">
+    <div class="panel-head">
+      <div><h2>Everyone</h2><p class="note">Push Δ is the score change from a player's first push week to the latest one. Small number under a score is the rank that week. Avg rank is the mean of those ranks over the weeks a player was on the list (1 means first every week), so only compare it between players with the same number of weeks.</p></div>
+      <div class="controls">
+        <div class="seg" id="filter-seg" role="group" aria-label="Filter"></div>
+        <input type="search" id="q" placeholder="Search names…" aria-label="Search names">
+        <button class="btn" type="button" id="copy">Copy table</button>
+      </div>
+    </div>
+    <div class="tablewrap"><table id="tbl"></table></div>
+  </section>
+</div>
+
+<script>
+const WEEKS=[
+{id:'30.10',type:'push',raw:`over9000|84.6
+YoBigDaddy|76.3
+Lumendil|63.5
+Atomy1|59.1
+PiercePaladin|58.1
+LunaTicK|50.5
+Spiraële|49.8
+หวยแดก|48.6
+MidgeOfOz|48.5
+DrunkenTiger|47.1
+Lazylin|46.8
+MrFukYou|44.9
+CoroneCorone|44.2
+DelliaDels|43.5
+DameDeFer|43.4
+IGotBurned|42.9
+BigBadW0lF|42.8
+Tallulahh|40.2
+Stumpy83|39.9
+Docpotter|38.3
+Mhoonless|37.7
+Gary14|37.4
+TisaanahVytezic|36.9
+Zuzanna9|35.6
+Samsami|34.1
+Faby1970|34.1
+URuguayan|32.8
+QueenMara|32.4
+Notabot444|29.9
+AveFenixJEDC|28.7
+BlackRevy|28.5
+DoctorChell|27.3
+Irexon|26.8
+Saša1989|26.7
+RavenStorm5678|26.5
+Chabaka123|26.5
+Songbird123|24.9
+BloodSkøll|23.8
+Opabernd|22.7
+Marrglaar|22.6
+Xamlo555|21.6
+Carl「」|21.2
+Angelo€|21.2
+Twistvonsoul|21.1
+catzilla01|21.1
+flowny|20.7
+Stuldalen|20.3
+Mamallamasquirrel|20.1
+HELLIUM|19.5
+SpecialK2|19.2
+Cas7|19
+Yoyopol|18.6
+Utoto|18.3
+DocrorMystery|18.1
+AngusMaximus|18
+mamaci|17.6
+Camptoloma|17.6
+AlvyDia|17.2
+Mila095|16
+WatertribeDr|15.7
+SirDiegoGad|15.2
+xwillowx|14.5
+Wildland|13.5
+AtillaDoctor|13.2
+LagtherTa|13
+~JabberBabyWocky~|13
+PenerawangAsylum|12.5
+Erknlngn|11.6
+MochihiCup|10.4
+Kani1221|10.3
+Brock36|9.9
+DaMan101|9.3
+Enzo08|9.2
+Smoothb|8.9
+Mommabear15|8.2
+NightCrawlers|7.9
+WalesUK|7.7
+TechieLibGrl|7.7
+VikMediKnight|7.2
+Woofles|7
+Braunx|6.6
+BloodyBlain|6.3
+bizquit|6.3
+NewAge88|5.5
+M-v|5.1
+RatPriestess|5.1
+DueLeQuartz|4.8
+MsDOLLARUAE|4.7
+K8Kid|4.2
+Nani12|3.9
+Moraline|3.9
+alr1974|3.7
+OnlySwiffer|3.6
+HellishHalo|3.4
+AALBAHRI6|3.2
+Abby•Marquerite|3
+cheechiee|2.9
+DoctorCGL|2.9
+Ezits1200|2`},
+{id:'6.11',type:'save',raw:`Lumendil|47.2
+DrunkenTiger|46.5
+Docpotter|39.3
+หวยแดก|39.3
+over9000|38
+Spiraële|37.8
+URuguayan|36
+Mhoonless|34.5
+YoBigDaddy|34.2
+BigBadW0lF|33.9
+RavenStorm5678|33.6
+PiercePaladin|32.8
+MidgeOfOz|30
+Atomy1|29.7
+QueenMara|28.7
+IGotBurned|27.8
+Opabernd|27.2
+Samsami|27.1
+Songbird123|27
+Stumpy83|25.9
+MrFukYou|25.7
+HELLIUM|25.6
+AveFenixJEDC|25
+LunaTicK|23.3
+BlackRevy|22.5
+Gary14|22
+Marrglaar|21.8
+Chabaka123|20.7
+AtillaDoctor|20.2
+Xamlo555|20.1
+Irexon|19.7
+Zuzanna92|19.6
+Angelo€|19.4
+AlvyDia|18.9
+Tallulahh|18.6
+mamacepi|18
+Twistvonsoul|16.9
+CoroneCorone|16.8
+Camptoloma|16.8
+DoctorChell|16.3
+Braunx|15.6
+flowny|15.2
+~JabberBabyWocky~|15
+Cas7|14.7
+BloodSkøll|14.6
+WatertribeDr|14.6
+Erknlngn|14.1
+TisaanahVytezic|14
+Lazylin|12.7
+Yoyopol|11.9
+Utoto|11.8
+NightCrawlers|11.8
+Mommabear15|11.5
+Johnfenix2|11.5
+AngusMaximus|11.4
+LagtherTa|11.3
+VikMediKnight|11.1
+xwillowx|11
+Faby1970|10.7
+Brock36|10.6
+Carl「」|10.2
+Kani1221|10
+SpecialK2|10
+SirDiegoGad|9.9
+DueLeQuartz|9.8
+PenerawangAsylum|9.6
+DelliaDels|9.2
+Enzo08|9.1
+DaMan101|8.9
+Notabot444|8.7
+TechieLibGrl|8.2
+Mila095|8.1
+bizquit|7.3
+alr1974|7.2
+Smoothb|6.7
+DoctorCGL|6.3
+Nani12|5.6
+catzilla01|5
+M-v|4.9
+MochihiCup|4.7
+MsDOLLARUAE|4.7
+WalesUK|4.5
+NewAge88|4.4
+OnlySwiffer|4.1
+vifan|3.9
+cheechiee|3.6
+AALBAHRI6|3.6
+Wildland|3.6
+Woofles|3.6
+Moraline|3.2
+Amatury|3.1
+Stuldalen|2.8
+BloodyBlain|2.8
+K8Kid|2.6
+HellishHalo|2.1
+Ezius1200|1.3
+RatPriestess|1
+Saša1989|0.7`},
+{id:'13.11',type:'push',raw:`over9000|187.2
+Lumendil|103.3
+DelliaDels|71
+PiercePaladin|68.1
+Gary14|66.3
+Atomy1|63.6
+Zuzanna92|61.4
+Lazylin|60.1
+หวยแดก|58.9
+IGotBurned|57.5
+CoroneCorone|56.6
+LunaTicK|56.4
+DrunkenTiger|49
+BigBadW0lF|48.3
+Stumpy83|48.1
+Docpotter|48.1
+Mgoonless|47.8
+Spiraële|45.7
+RavenStorm5678|45.1
+MrFukYou|44.7
+Camptoloma|40.3
+SpecialK2|39
+MidgeOfOz|36.6
+Johnfenix2|36.6
+Wildland|36.6
+Luuzbel|35.3
+mamacepi|34.7
+Yoyopol|34.4
+Faby1970|32.4
+Samsami|31.7
+DoctorChell|30.5
+QueenMara|29.4
+MochihiCup|29.1
+Tallulahh|29.1
+Mila095|28.5
+WatertribeDR|28.1
+BlackRevy|28
+Xamlo555|27.7
+YoBigDaddy|27.5
+Irexon|27.4
+HELLIUM|27.1
+BloodSkøll|25.6
+xwillowx|25.6
+Chabaka123|25.1
+catzilla01|24.7
+Cas7|24.1
+Songbird123|22.9
+Utoto|22.6
+Twistvonsoul|22.3
+~JabberBabyWocky~|22.1
+AveFenixJEDC|21.6
+Erknlngn|21.4
+Marrglaar|21.2
+SirDiegoGad|20.9
+LagtherTa|20
+flowny|19.9
+Carl「」|19.6
+AlvyDia|19.6
+AttilaDoctor|19.1
+bizquit|18.1
+alr1974|17.5
+Kani1221|17.2
+WalesUK|16.8
+DueLeQuartz|15.7
+AngusMaximus|14.7
+Brock36|14.1
+Braunx|13.4
+Enzo08|12.6
+MsDOLLARUAE|11.8
+TechieLibGrl|11.4
+K8Kid|11.4
+VoidSeer|11.3
+Angelo€|11.3
+Mommabear15|7.9
+vifan|7.8
+VikMediKnight|7.5
+Notabot444|7.3
+M-v|7.3
+AALBAHRI6|6.8
+RatPriestess|6.5
+Smoothb|6.3
+Nani12|5.9
+DoctorCGL|5.9
+DaMan101|5.8
+URuguayan|5.7
+BloodyBlain|5.6
+Woofles|4.9
+NewAge88|4.8
+OnlySwiffer|4
+cheechiee|3.8
+Escobar1|2.5
+Ezits1200|2
+Amatury|1.6
+HellishHalo|1.5
+Moraline|0.002
+Stuldalen|0
+NightCrawlers|0`},
+{id:'21.11',type:'save',raw:`DrunkenTiger|53
+Lumendil|51.4
+Atomy1|49.1
+Camptoloma|47.7
+หวยแดก|46.6
+Docpotter|46.1
+PiercePaladin|43.2
+Johnfenix2|42.9
+Mhoonless|42.8
+BigBadW0lF|42.5
+Spiraële|42.2
+Cas7|39
+Gary14|36.8
+Luuzbel|32.9
+RavenStorm5678|32.9
+MrFukYou|31.2
+over9000|30.7
+Samsami|30.4
+Stumpy83|30.2
+mamacepi|28.3
+IGotBurned|27.2
+YoBigDaddy|25.6
+QueenMara|25
+Tallulahh|24.5
+flownyy|23.6
+AveFenixJEDC|23.6
+Victor-Doom|23.1
+DoctorChell|23.1
+Erknlngn|22.8
+AttilaDoctor|22.5
+Songbird123|22
+Marrglaar|21.9
+Zuzanna92|21.6
+DueLeQuatz|21.4
+MidgeOfOz|21.2
+WatertribeDr|21.2
+BlackRevy|20.7
+LunaTicK|20.4
+HELLIUM|20.3
+AlvyDia|20.2
+SpecialK2|18.9
+Lazylin|18.5
+~JabberBabyWocky~|17.3
+Brock36|15.6
+Utoto|15.2
+Carl「」|15
+Angelo€|14.6
+Irexon|14
+Wildland|13.2
+DaMan101|12.9
+LagtherTa|12.6
+Yoyopol|12.5
+Braunx|12
+vifan|11.8
+Mommabear15|11.7
+VikMediKnight|10.8
+TechieLibGrl|10.8
+bizquit|10.7
+VoidSeer|10.6
+Chabaka123|9.6
+Twistvonsoul|9.6
+Mila095|9.6
+CoroneCorone|9.2
+alr1974|9.1
+WalesUK|8.7
+catzilla01|8.2
+Nani12|8.1
+Notabot444|7.9
+AngusMaximus|7.6
+HellishHalo|7.5
+DelliaDels|7.4
+MochihiCup|7.3
+OnlySwiffer|7.3
+DoctorCGL|7.1
+xwillowx|6.3
+Xamlo555|6.2
+M-v|5.9
+AALBAHRI6|5.5
+Kani1221|5.1
+Moraline|5
+Escobar1|4.5
+cheechiee|4.4
+Amatury|3.9
+Enzo08|3.7
+BloodyBlain|3.7
+Woofles|3.7
+K8Kid|3.5
+SirDiegoGad|2.6
+MsDOLLARUAE|2.3
+RatPriestess|2.1
+Ezits1200|1.8
+NewAge88|1.6`},
+{id:'28.11',type:'push',raw:`over9000|168
+Lumendil|153
+PiercePaladin|91
+Tallulahh|83.2
+Atomy1|81.8
+Luuzbel|78.2
+Lazylin|75.8
+Spiraële|74.1
+RavenStorm5678|74.1
+Gary14|72.8
+BigBadW0lF|68.2
+CoroneCorone|65.7
+Notabot444|65
+หวยแดก|64.1
+DrunkenTiger|63.8
+Mhoonless|61.8
+Zuzanna92|60.7
+Docpotter|57.8
+IGotBurned|56.1
+MrFukYou|54.8
+MidgeOfOz|54.3
+YoBigDaddy|50.9
+Yoyopol|49.7
+xwillowx|46.1
+bizquit|45.1
+Stumpy83|43.5
+QueenMara|43.1
+mamacepi|43.1
+Brock36|42.6
+Chabaka123|41.2
+WatertribeDr|40.6
+SpecialK2|40.3
+AveFenixJEDC|39.5
+LunaTicK|39.1
+catzilla01|38.9
+vifan|38.8
+Twistvonsoul|37.6
+Johnfenix2|35.4
+Kani1221|34.4
+MochihiCup|33.7
+Samsami|32.6
+Songbird123|32.2
+Marrglaar|31.2
+Wildland|30.7
+Cas7|29.3
+Camptoloma|29.1
+Mila095|28.4
+HELLIUM|27.7
+Erikuuh|27.7
+AlvyDia|27.2
+LagtherTa|26.9
+flowny|26
+BlackRevy|25.8
+AtillaDoctor|25.8
+~JabberBabyWocky~|24.4
+Utoto|23.5
+TechieLibGrl|23.2
+DoctorChell|22.2
+AngusMaximus|21.6
+-Vendetta|21.5
+SirDiegoGad|21.5
+Enzo08|19.5
+Xamlo555|19.5
+Nani12|19.3
+Irexon|19.2
+DueLeQuartz|19
+Victor-Doom|16.5
+Mommabear15|16.4
+Carl「」|15.9
+DaMan101|13.9
+Angelo€|13.8
+VikMediKnight|13.2
+VoidSeer|12.6
+alr1974|11.7
+WalesUK|11.2
+K8Kid|9.8
+Braunx|9.7
+DoctorCGL|7.7
+Lombotica|6.9
+M-v|6.8
+cheechiee|6.4
+HellishHalo|5.8
+OnlySwiffer|5.7
+BloodyBlain|5.2
+Escobar1|4.6
+DavidB0|4.5
+MsDOLLARUAE|4.5
+AALBAHRI6|3.5
+NewAge88|3.3
+RatPriestess|3
+Ezits1200|1.9
+Amatury|1.1
+DelliaDels|0.9
+Moraline|0.02`}
+];
+
+/* Spelling variants of the same name across tabs, mapped to one player. */
+const ALIAS={'Zuzanna9':'Zuzanna92','mamaci':'mamacepi','Mgoonless':'Mhoonless','AtillaDoctor':'AttilaDoctor',
+  'flownyy':'flowny','WatertribeDR':'WatertribeDr','DueLeQuatz':'DueLeQuartz','Ezius1200':'Ezits1200'};
+/* Real renames: the same player under a new name. */
+const RENAME={'Erknlngn':'Erikuuh','BloodSkøll':'Victor-Doom'};
+const canon=n=>RENAME[n]||ALIAS[n]||n;
+const COLORS=['#3b82f6','#e5484d','#16a34a','#d97706','#9333ea','#0891b2','#db2777','#65a30d'];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt=n=>n==null?'–':(n>0&&n<0.05?'<0.1':(n>=100?n.toFixed(0):n.toFixed(1)));
+const sgn=n=>n==null?'–':(n>0?'+':n<0?'−':'')+fmt(Math.abs(n));
+const TL=t=>t==='push'?'PUSH':'SAVE';
+
+const P=new Map();
+WEEKS.forEach((wk,i)=>{
+  wk.rows=wk.raw.trim().split('\n').map((l,k)=>{const [n,s]=l.split(/[|\t]/);return {name:canon(n.trim()),raw:n.trim(),score:parseFloat(s),rank:k+1};});
+  wk.rows.forEach(r=>{if(!P.has(r.name))P.set(r.name,{name:r.name,w:WEEKS.map(()=>null)});P.get(r.name).w[i]=r;});
+  const sc=wk.rows.map(r=>r.score).sort((a,b)=>a-b),n=sc.length,tot=sc.reduce((a,b)=>a+b,0);
+  wk.stats={names:n,total:tot,mean:tot/n,median:n%2?sc[(n-1)/2]:(sc[n/2-1]+sc[n/2])/2,top:sc[n-1]};
+});
+const PLAYERS=[...P.values()];
+const LAST=WEEKS.length-1;
+const PUSH_IDX=WEEKS.map((w,i)=>w.type==='push'?i:-1).filter(i=>i>=0);
+const SAVE_IDX=WEEKS.map((w,i)=>w.type==='save'?i:-1).filter(i=>i>=0);
+PLAYERS.forEach(p=>{
+  p.first=p.w.findIndex(c=>c);p.last=p.w.length-1-[...p.w].reverse().findIndex(c=>c);
+  const span=idx=>{const li=idx[idx.length-1],fi=idx.find(i=>p.w[i]);return p.w[li]&&fi!=null&&fi<li?{a:p.w[fi],b:p.w[li],fi,li}:null;};
+  p.pushSpan=span(PUSH_IDX);p.saveSpan=span(SAVE_IDX);
+  p.dp=p.pushSpan?p.pushSpan.b.score-p.pushSpan.a.score:null;
+  p.ds=p.saveSpan?p.saveSpan.b.score-p.saveSpan.a.score:null;
+  const rk=p.w.filter(Boolean).map(c=>c.rank);p.nRank=rk.length;p.avgRank=rk.reduce((a,b)=>a+b,0)/rk.length;
+  p.peak=Math.max(...p.w.filter(Boolean).map(c=>c.score));
+  p.status=p.w[LAST]?(p.first===LAST?'new':p.first>0?'joined':'on'):'left';
+});
+
+function niceMax(v,parts=4){const raw=v/parts,pw=Math.pow(10,Math.floor(Math.log10(raw)));
+  const s=[1,2,2.5,5,10].map(m=>m*pw).find(x=>x>=raw);return {top:s*parts,step:s};}
+
+/* save vs push bars */
+const METRICS=[['median','Median'],['mean','Average'],['total','Total'],['top','Top score']];
+const state={metric:'median',lmode:'score',filter:'all',q:'',imp:'rank',impAll:false,sort:{k:'w'+LAST,d:-1},sel:[]};
+function segInit(id,items,key,cb){
+  const el=$(id);
+  const draw=()=>{el.innerHTML=items.map(([k,l])=>`<button type="button" data-k="${k}" aria-pressed="${state[key]===k}">${l}</button>`).join('');};
+  el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;state[key]=b.dataset.k;draw();cb();});
+  draw();
+}
+/* table */
+segInit('#filter-seg',[['all','All'],['on','On the latest list'],['left','Left'],['new','Joined']],'filter',renderTable);
+$('#q').addEventListener('input',e=>{state.q=e.target.value.trim().toLowerCase();renderTable();});
+const SORTKEY={name:p=>p.name.toLowerCase(),...Object.fromEntries(WEEKS.map((w,i)=>['w'+i,p=>p.w[i]?.score])),dp:p=>p.dp,ds:p=>p.ds,ar:p=>p.avgRank,st:p=>p.last*10+p.first};
+let shown=[];
+function buildRows(rows){
+  const head=['Player',...WEEKS.map(w=>w.id+' '+w.type+' score'),...WEEKS.map(w=>w.id+' rank'),'Push delta','Avg rank','Weeks on list','Status'];
+  const stat=p=>p.status==='left'?'Left after '+WEEKS[p.last].id:p.status==='new'?'New in '+WEEKS[p.first].id:p.status==='joined'?'Joined '+WEEKS[p.first].id:'On list';
+  const r=n=>n==null?'':+n.toFixed(3);
+  return [head,...rows.map(p=>[p.name,...p.w.map(c=>c?c.score:''),...p.w.map(c=>c?c.rank:''),r(p.dp),r(p.avgRank),p.nRank,stat(p)])];
+}
+function renderTable(){
+  const {k,d}=state.sort,f=SORTKEY[k];
+  let rows=PLAYERS.filter(p=>(!state.q||p.name.toLowerCase().includes(state.q))&&
+    (state.filter==='all'||(state.filter==='on'&&p.w[LAST])||(state.filter==='left'&&!p.w[LAST])||(state.filter==='new'&&p.first>0)));
+  rows.sort((a,b)=>{const x=f(a),y=f(b);if(x==null&&y==null)return a.name.localeCompare(b.name);if(x==null)return 1;if(y==null)return -1;
+    return (typeof x==='string'?x.localeCompare(y):x-y)*d||a.name.localeCompare(b.name);});
+  shown=rows;
+  const th=(key,label,type)=>`<th aria-sort="${state.sort.k===key?(state.sort.d>0?'ascending':'descending'):'none'}">${type?`<span class="pill ${type}">${TL(type)}</span>`:''}<button type="button" data-sort="${key}">${label}${state.sort.k===key?(state.sort.d>0?' ▲':' ▼'):''}</button></th>`;
+  const cell=c=>c?`<td>${fmt(c.score)}<small>#${c.rank}</small></td>`:'<td class="gone">–</td>';
+  const dl=v=>`<td class="${v==null?'gone':v>0?'up':v<0?'down':''}">${sgn(v)}</td>`;
+  const stt=p=>p.status==='left'?`<span class="st-left">Left after ${WEEKS[p.last].id}</span>`:p.status==='new'?`<span class="st-new">New in ${WEEKS[p.first].id}</span>`:p.status==='joined'?`<span class="st-new">Joined ${WEEKS[p.first].id}</span>`:'On list';
+  $('#tbl').innerHTML=`<thead><tr>${th('name','Player')}${WEEKS.map((w,i)=>th('w'+i,w.id,w.type)).join('')}${th('dp','Push Δ','push')}${th('ar','Avg rank')}${th('st','Status')}</tr></thead>
+   <tbody>${rows.map(p=>`<tr><td>${esc(p.name)}</td>${p.w.map(cell).join('')}${dl(p.dp)}<td>${p.avgRank.toFixed(1)}<small>${p.nRank} of ${WEEKS.length} wks</small></td><td class="st">${stt(p)}</td></tr>`).join('')||'<tr><td colspan="${WEEKS.length+4}" class="gone">No matches</td></tr>'}</tbody>`;
+}
+$('#tbl').addEventListener('click',e=>{const b=e.target.closest('[data-sort]');if(!b)return;const k=b.dataset.sort;
+  state.sort=state.sort.k===k?{k,d:-state.sort.d}:{k,d:k==='name'||k==='st'?1:-1};renderTable();});
+
+$('#copy').addEventListener('click',async e=>{
+  const b=e.currentTarget,txt=buildRows(shown).map(r=>r.join('\t')).join('\n');
+  let ok=false;
+  try{await navigator.clipboard.writeText(txt);ok=true;}catch(_){
+    const ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();
+    try{ok=document.execCommand('copy');}catch(_){}ta.remove();}
+  b.textContent=ok?`Copied ${shown.length} rows`:'Copy blocked';setTimeout(()=>{b.textContent='Copy table';},2200);
+});
+$('#subtitle').textContent=`${PLAYERS.length} names across ${WEEKS.length} weekly tabs, ${WEEKS[0].id} to ${WEEKS[LAST].id}`;
+renderTable();
+</script>
+</body>
+</html>
