@@ -83,7 +83,7 @@ td:first-child{z-index:1}
 #imp td.sel,#imp th.sel{background:var(--bg)}
 #imp td.num{font-family:var(--font-head);font-weight:700;font-size:15px;text-align:left}
 #imp td.pc,#imp td.pc small{color:var(--muted)}
-table{border-collapse:collapse;width:100%;min-width:900px;font-variant-numeric:tabular-nums}
+table{border-collapse:collapse;width:100%;min-width:760px;font-variant-numeric:tabular-nums}
 th,td{padding:7px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
 th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:var(--surface)}
 th{font-size:12px;font-weight:600;color:var(--muted);vertical-align:bottom}
@@ -862,8 +862,8 @@ function renderTable(){
   const cell=c=>c?`<td>${fmt(c.score)}<small>#${c.rank}</small></td>`:'<td class="gone">–</td>';
   const dl=v=>`<td class="${v==null?'gone':v>0?'up':v<0?'down':''}">${sgn(v)}</td>`;
   const stt=p=>p.status==='left'?`<span class="st-left">Left after ${WEEKS[p.last].id}</span>`:p.status==='new'?`<span class="st-new">New in ${WEEKS[p.first].id}</span>`:p.status==='joined'?`<span class="st-new">Joined ${WEEKS[p.first].id}</span>`:'On list';
-  $('#tbl').innerHTML=`<thead><tr>${th('name','Player')}${WEEKS.map((w,i)=>th('w'+i,w.id,w.type)).join('')}${th('dp','Push Δ','push')}${th('ar','Avg rank')}${th('st','Status')}</tr></thead>
-   <tbody>${rows.map(p=>`<tr><td>${esc(p.name)}</td>${p.w.map(cell).join('')}${dl(p.dp)}<td>${p.avgRank.toFixed(1)}<small>${p.nRank} of ${WEEKS.length} wks</small></td><td class="st">${stt(p)}</td></tr>`).join('')||'<tr><td colspan="${WEEKS.length+4}" class="gone">No matches</td></tr>'}</tbody>`;
+  $('#tbl').innerHTML=`<thead><tr>${th('name','Player')}${WEEKS.map((w,i)=>th('w'+i,w.id,w.type)).join('')}${th('dp','Push Δ','push')}${th('ar','Avg rank')}</tr></thead>
+   <tbody>${rows.map(p=>`<tr><td>${esc(p.name)}<small>${stt(p)}</small></td>${p.w.map(cell).join('')}${dl(p.dp)}<td>${p.avgRank.toFixed(1)}<small>${p.nRank} of ${WEEKS.length} wks</small></td></tr>`).join('')||'<tr><td colspan="${WEEKS.length+3}" class="gone">No matches</td></tr>'}</tbody>`;
 }
 $('#tbl').addEventListener('click',e=>{const b=e.target.closest('[data-sort]');if(!b)return;const k=b.dataset.sort;
   state.sort=state.sort.k===k?{k,d:-state.sort.d}:{k,d:k==='name'||k==='st'?1:-1};renderTable();});
